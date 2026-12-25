@@ -109,11 +109,51 @@ html, body, [class*="css"] {
 }
 
 div[data-testid="stMetric"] {
-    background: white;
+    background: #ffffff !important;
     border: 1px solid #dcecff;
     border-radius: 16px;
     padding: 16px;
     box-shadow: 0 4px 14px rgba(30,90,145,0.06);
+}
+
+/* Improve contrast of Streamlit metric cards on the light background */
+div[data-testid="stMetric"] label,
+div[data-testid="stMetricLabel"],
+div[data-testid="stMetricLabel"] p,
+div[data-testid="stMetricLabel"] span {
+    color: #334155 !important;
+    opacity: 1 !important;
+}
+
+div[data-testid="stMetricValue"],
+div[data-testid="stMetricValue"] div,
+div[data-testid="stMetricValue"] > div {
+    color: #102b50 !important;
+    opacity: 1 !important;
+    -webkit-text-fill-color: #102b50 !important;
+    font-weight: 700 !important;
+}
+
+div[data-testid="stMetricDelta"],
+div[data-testid="stMetricDelta"] svg {
+    opacity: 1 !important;
+}
+
+/* Keep regular Streamlit text readable on the pale blue page */
+.stApp, .stApp p, .stApp label, .stApp li,
+.stApp [data-testid="stMarkdownContainer"] {
+    color: #243b53;
+}
+
+.hero-card, .hero-card p, .hero-card h2 {
+    color: #ffffff !important;
+    opacity: 1 !important;
+}
+
+.stApp h1, .stApp h2, .stApp h3,
+.stApp [data-testid="stSubheader"] {
+    color: #123b70 !important;
+    opacity: 1 !important;
 }
 
 .stButton > button {
