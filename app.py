@@ -11,8 +11,7 @@ from pathlib import Path
 st.set_page_config(
     page_title="WeatherAI | Faisalabad",
     page_icon="🌤️",
-    layout="wide",
-    initial_sidebar_state="expanded"
+    layout="wide"
 )
 
 BASE_DIR = Path(__file__).parent
@@ -40,13 +39,6 @@ html, body, [class*="css"] {
 
 [data-testid="stSidebar"] {
     background: linear-gradient(180deg, #102b50, #174d7c);
-    min-width: 285px;
-    width: 285px;
-}
-
-/* Keep navigation visible for first-time visitors */
-[data-testid="stSidebarCollapseButton"] {
-    display: none !important;
 }
 
 [data-testid="stSidebar"] * {
@@ -94,23 +86,6 @@ html, body, [class*="css"] {
     color: #a9e4ff;
 }
 
-.hourly-card, .forecast-day-card {
-    background: #ffffff;
-    border: 1px solid #dcecff;
-    border-radius: 16px;
-    padding: 14px 10px;
-    text-align: center;
-    box-shadow: 0 5px 18px rgba(30,90,145,0.07);
-    min-height: 130px;
-}
-.hourly-time { color: #58718d; font-size: 12px; font-weight: 600; }
-.hourly-icon { font-size: 25px; margin: 5px 0; }
-.hourly-temp { color: #123b70; font-size: 22px; font-weight: 800; }
-.hourly-detail { color: #405b78; font-size: 11px; margin-top: 4px; }
-.forecast-day-name { color: #123b70; font-size: 16px; font-weight: 700; }
-.forecast-day-date { color: #69819b; font-size: 11px; }
-.forecast-day-condition { color: #405b78; font-size: 12px; margin: 8px 0; }
-.forecast-day-temp { color: #123b70; font-size: 17px; font-weight: 700; }
 .weather-card {
     background: white;
     border: 1px solid #dcecff;
@@ -241,12 +216,12 @@ def get_weather():
         ),
         "hourly": (
             "temperature_2m,relative_humidity_2m,"
-            "precipitation_probability,precipitation,wind_speed_10m,weather_code"
+            "precipitation_probability,precipitation,wind_speed_10m"
         ),
         "daily": (
             "temperature_2m_max,temperature_2m_min,"
             "precipitation_sum,precipitation_probability_max,"
-            "wind_speed_10m_max,weather_code"
+            "wind_speed_10m_max"
         ),
         "timezone": "Asia/Karachi",
         "forecast_days": 7
@@ -255,35 +230,6 @@ def get_weather():
     response = requests.get(API_URL, params=params, timeout=30)
     response.raise_for_status()
     return response.json()
-
-
-def weather_condition(code):
-    """Convert Open-Meteo WMO weather codes into short readable conditions."""
-    code = int(code) if pd.notna(code) else -1
-    conditions = {
-        0: "Clear sky", 1: "Mostly clear", 2: "Partly cloudy", 3: "Cloudy",
-        45: "Fog", 48: "Rime fog", 51: "Light drizzle", 53: "Drizzle",
-        55: "Heavy drizzle", 56: "Freezing drizzle", 57: "Freezing drizzle",
-        61: "Light rain", 63: "Rain", 65: "Heavy rain", 66: "Freezing rain",
-        67: "Heavy freezing rain", 71: "Light snow", 73: "Snow",
-        75: "Heavy snow", 77: "Snow grains", 80: "Rain showers",
-        81: "Rain showers", 82: "Heavy rain showers", 85: "Snow showers",
-        86: "Heavy snow showers",  95: "Thunderstorm",
-        96: "Thunderstorm with hail", 99: "Thunderstorm with hail"
-    }
-    return conditions.get(code, "Weather condition unavailable")
-
-
-def weather_emoji(code):
-    code = int(code) if pd.notna(code) else -1
-    if code == 0: return "☀️"
-    if code in (1, 2): return "🌤️"
-    if code == 3: return "☁️"
-    if code in (45, 48): return "🌫️"
-    if 51 <= code <= 67 or 80 <= code <= 82: return "🌧️"
-    if 71 <= code <= 77 or 85 <= code <= 86: return "🌨️"
-    if code >= 95: return "⛈️"
-    return "🌡️"
 
 
 df = load_dataset()
@@ -363,44 +309,6 @@ if page == "Home Dashboard":
             f'{current["temperature_2m"]} °C'
         )
 
-
-        st.divider()
-        st.subheader("🕒 Today's Hourly Weather")
-        st.caption("Hourly weather information for Faisalabad, shown by local Pakistan time.")
-
-        hourly = weather["hourly"]
-        hourly_today = pd.DataFrame({
-            "time": pd.to_datetime(hourly["time"]),
-            "temperature": hourly["temperature_2m"],
-            "humidity": hourly["relative_humidity_2m"],
-            "rain_probability": hourly["precipitation_probability"],
-            "wind": hourly["wind_speed_10m"],
-            "weather_code": hourly["weather_code"]
-        })
-        current_day = pd.Timestamp(current["time"]).date()
-        hourly_today = hourly_today[hourly_today["time"].dt.date == current_day]
-
-        if not hourly_today.empty:
-            for base in range(0, len(hourly_today), 6):
-                chunk = hourly_today.iloc[base:base + 6]
-                cols = st.columns(6)
-                for col, (_, hour_row) in zip(cols, chunk.iterrows()):
-                    with col:
-                        time_label = hour_row["time"].strftime("%I %p").lstrip("0")
-                        emoji = weather_emoji(hour_row["weather_code"])
-                        condition = weather_condition(hour_row["weather_code"])
-                        st.markdown(f"""
-                        <div class="hourly-card">
-                            <div class="hourly-time">{time_label}</div>
-                            <div class="hourly-icon">{emoji}</div>
-                            <div class="hourly-temp">{hour_row["temperature"]:.1f}°</div>
-                            <div class="hourly-detail">{condition}</div>
-                            <div class="hourly-detail">💧 {hour_row["rain_probability"]}% rain</div>
-                        </div>
-                        """, unsafe_allow_html=True)
-        else:
-            st.info("Today's hourly forecast is not available right now.")
-
     except Exception as e:
         st.error(f"Weather API error: {e}")
 
@@ -450,8 +358,7 @@ elif page == "7-Day Weather Forecast":
             "Minimum Temperature (°C)": daily["temperature_2m_min"],
             "Rain Probability (%)": daily["precipitation_probability_max"],
             "Rainfall (mm)": daily["precipitation_sum"],
-            "Maximum Wind Speed (km/h)": daily["wind_speed_10m_max"],
-            "Weather Code": daily["weather_code"]
+            "Maximum Wind Speed (km/h)": daily["wind_speed_10m_max"]
         })
 
         mean_temp = hourly_df.groupby("date")["temperature"].mean()
@@ -474,29 +381,6 @@ elif page == "7-Day Weather Forecast":
         ]
 
         st.info("🌐 Forecast data is retrieved live from Open-Meteo.")
-
-        st.subheader("🗓️ This Week — Day-by-Day Forecast")
-        week_cols = st.columns(4)
-        for idx, (_, day_row) in enumerate(daily_df.iterrows()):
-            col = week_cols[idx % 4]
-            day_name = pd.Timestamp(day_row["Date"]).strftime("%A")
-            date_label = pd.Timestamp(day_row["Date"]).strftime("%b %d")
-            code = day_row["Weather Code"]
-            emoji = weather_emoji(code)
-            condition = weather_condition(code)
-            with col:
-                st.markdown(f"""
-                <div class="forecast-day-card">
-                    <div class="forecast-day-name">{day_name}</div>
-                    <div class="forecast-day-date">{date_label}</div>
-                    <div class="hourly-icon">{emoji}</div>
-                    <div class="forecast-day-condition">{condition}</div>
-                    <div class="forecast-day-temp">
-                        {day_row["Maximum Temperature (°C)"]:.1f}° / {day_row["Minimum Temperature (°C)"]:.1f}°
-                    </div>
-                    <div class="hourly-detail">🌧️ Rain chance: {day_row["Rain Probability (%)"]}%</div>
-                </div>
-                """, unsafe_allow_html=True)
 
         st.subheader("Select Forecast Date")
         selected_date = st.selectbox(
@@ -582,27 +466,6 @@ elif page == "Custom AI Prediction":
                 return float(value)
         return fallback
 
-    st.subheader("📅 Prediction Date Information")
-    st.caption("Choose the target date first. The Day of Year feature is calculated automatically from the selected date.")
-
-    d1, d2 = st.columns(2)
-    with d1:
-        prediction_month = st.selectbox(
-            "Month",
-            list(range(1, 13)),
-            index=date.today().month - 1,
-            format_func=lambda month_num: date(2000, month_num, 1).strftime("%B")
-        )
-    with d2:
-        selected_prediction_date = st.date_input(
-            "Prediction Date",
-            value=date.today(),
-            help="Select the date for the model's prediction date features."
-        )
-
-    day_of_year = selected_prediction_date.timetuple().tm_yday
-
-    st.divider()
     st.subheader("🌤️ Weather Conditions")
 
     c1, c2, c3 = st.columns(3)
@@ -680,6 +543,26 @@ elif page == "Custom AI Prediction":
         rolling7 = st.number_input(
             "7-Day Rolling Mean (°C)",
             value=default_value("temperature_2m_mean")
+        )
+
+    st.divider()
+    st.subheader("📅 Prediction Date Information")
+
+    d1, d2 = st.columns(2)
+
+    with d1:
+        prediction_month = st.selectbox(
+            "Month",
+            list(range(1, 13)),
+            index=date.today().month - 1
+        )
+
+    with d2:
+        day_of_year = st.number_input(
+            "Day of Year",
+            min_value=1,
+            max_value=366,
+            value=date.today().timetuple().tm_yday
         )
 
     values = {
