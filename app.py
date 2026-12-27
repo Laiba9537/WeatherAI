@@ -490,15 +490,13 @@ elif page == "7-Day Weather Forecast":
 # =============== CUSTOM AI PREDICTION ===============
 elif page == "Custom AI Prediction":
 
-    st.markdown(
-        '<div class="section-title">🤖 Custom AI Prediction</div>',
-        unsafe_allow_html=True
-    )
-
-    st.info(
-        "Enter weather conditions below. The trained model estimates "
-        "the next day's mean temperature."
-    )
+    st.markdown("""
+    <div style="border:1px solid #d8d8d8;border-radius:22px;padding:24px 26px;margin:4px 0 20px;background:linear-gradient(135deg,#ffffff,#f4f4f4);">
+        <div style="font-size:13px;letter-spacing:2px;text-transform:uppercase;color:#666;font-weight:700;">WeatherAI · Smart estimation</div>
+        <div style="font-size:30px;font-weight:800;color:#111;margin-top:5px;">🤖 Custom AI Prediction</div>
+        <div style="font-size:14px;color:#555;margin-top:7px;">Enter weather details and let the trained model estimate the next-day mean temperature.</div>
+    </div>
+    """, unsafe_allow_html=True)
 
     if not MODEL_FILE.exists() or not FEATURE_FILE.exists():
         st.error("Model or feature file not found.")
@@ -520,104 +518,44 @@ elif page == "Custom AI Prediction":
                 return float(value)
         return fallback
 
-    st.subheader("🌤️ Weather Conditions")
+    st.markdown("### 🌦️ Weather conditions")
+    st.caption("Current / observed weather values used as model inputs")
 
-    c1, c2, c3 = st.columns(3)
+    with st.container(border=True):
+        c1, c2, c3 = st.columns(3)
+        with c1:
+            temp_mean = st.number_input("🌡️ Mean Temperature (°C)", value=default_value("temperature_2m_mean"), min_value=-30.0, max_value=60.0, step=0.1)
+            temp_max = st.number_input("☀️ Maximum Temperature (°C)", value=default_value("temperature_2m_max", 30), min_value=-30.0, max_value=60.0, step=0.1)
+        with c2:
+            temp_min = st.number_input("❄️ Minimum Temperature (°C)", value=default_value("temperature_2m_min", 20), min_value=-30.0, max_value=60.0, step=0.1)
+            humidity = st.number_input("💧 Humidity (%)", value=default_value("relative_humidity_2m_mean", 50), min_value=0.0, max_value=100.0, step=1.0)
+        with c3:
+            rainfall = st.number_input("🌧️ Rainfall (mm)", value=default_value("precipitation_sum", 0), min_value=0.0, max_value=500.0, step=0.1)
+            wind = st.number_input("💨 Wind Speed (km/h)", value=default_value("wind_speed_10m_max", 10), min_value=0.0, max_value=300.0, step=0.5)
 
-    with c1:
-        temp_mean = st.number_input(
-            "Mean Temperature (°C)",
-            value=default_value("temperature_2m_mean"),
-            min_value=-30.0,
-            max_value=60.0
-        )
-        temp_max = st.number_input(
-            "Maximum Temperature (°C)",
-            value=default_value("temperature_2m_max", 30),
-            min_value=-30.0,
-            max_value=60.0
-        )
+    st.markdown("### 📈 Temperature history")
+    st.caption("Recent temperatures and rolling averages help the model identify patterns")
+    with st.container(border=True):
+        p1, p2, p3 = st.columns(3)
+        with p1:
+            lag1 = st.number_input("1 day ago (°C)", value=default_value("temperature_2m_mean"), step=0.1)
+            lag2 = st.number_input("2 days ago (°C)", value=default_value("temperature_2m_mean"), step=0.1)
+        with p2:
+            lag3 = st.number_input("3 days ago (°C)", value=default_value("temperature_2m_mean"), step=0.1)
+            lag7 = st.number_input("7 days ago (°C)", value=default_value("temperature_2m_mean"), step=0.1)
+        with p3:
+            rolling3 = st.number_input("3-day rolling mean (°C)", value=default_value("temperature_2m_mean"), step=0.1)
+            rolling7 = st.number_input("7-day rolling mean (°C)", value=default_value("temperature_2m_mean"), step=0.1)
 
-    with c2:
-        temp_min = st.number_input(
-            "Minimum Temperature (°C)",
-            value=default_value("temperature_2m_min", 20),
-            min_value=-30.0,
-            max_value=60.0
+    st.markdown("### 🗓️ Prediction date")
+    with st.container(border=True):
+        prediction_date = st.date_input(
+            "Select prediction date",
+            value=date.today(),
+            help="Choose a date from the calendar. Month and day-of-year are calculated automatically."
         )
-        humidity = st.number_input(
-            "Humidity (%)",
-            value=default_value("relative_humidity_2m_mean", 50),
-            min_value=0.0,
-            max_value=100.0
-        )
-
-    with c3:
-        rainfall = st.number_input(
-            "Rainfall (mm)",
-            value=default_value("precipitation_sum", 0),
-            min_value=0.0,
-            max_value=500.0
-        )
-        wind = st.number_input(
-            "Wind Speed (km/h)",
-            value=default_value("wind_speed_10m_max", 10),
-            min_value=0.0,
-            max_value=300.0
-        )
-
-    st.divider()
-    st.subheader("📈 Previous Temperature Information")
-
-    p1, p2 = st.columns(2)
-
-    with p1:
-        lag1 = st.number_input(
-            "Temperature 1 Day Ago (°C)",
-            value=default_value("temperature_2m_mean")
-        )
-        lag2 = st.number_input(
-            "Temperature 2 Days Ago (°C)",
-            value=default_value("temperature_2m_mean")
-        )
-        lag3 = st.number_input(
-            "Temperature 3 Days Ago (°C)",
-            value=default_value("temperature_2m_mean")
-        )
-
-    with p2:
-        lag7 = st.number_input(
-            "Temperature 7 Days Ago (°C)",
-            value=default_value("temperature_2m_mean")
-        )
-        rolling3 = st.number_input(
-            "3-Day Rolling Mean (°C)",
-            value=default_value("temperature_2m_mean")
-        )
-        rolling7 = st.number_input(
-            "7-Day Rolling Mean (°C)",
-            value=default_value("temperature_2m_mean")
-        )
-
-    st.divider()
-    st.subheader("📅 Prediction Date Information")
-
-    d1, d2 = st.columns(2)
-
-    with d1:
-        prediction_month = st.selectbox(
-            "Month",
-            list(range(1, 13)),
-            index=date.today().month - 1
-        )
-
-    with d2:
-        day_of_year = st.number_input(
-            "Day of Year",
-            min_value=1,
-            max_value=366,
-            value=date.today().timetuple().tm_yday
-        )
+        prediction_month = prediction_date.month
+        day_of_year = prediction_date.timetuple().tm_yday
 
     values = {
         "temperature_2m_mean": temp_mean,
@@ -636,32 +574,34 @@ elif page == "Custom AI Prediction":
         "day_of_year": day_of_year
     }
 
-    if st.button("🔮 Predict Temperature", type="primary"):
+    st.markdown(" ")
+    predict_clicked = st.button("✨  Generate AI Prediction", type="primary", use_container_width=True)
 
-        input_data = pd.DataFrame(
-            [[values.get(feature, 0.0) for feature in feature_names]],
-            columns=feature_names
-        )
-
+    if predict_clicked:
+        input_data = pd.DataFrame([[values.get(feature, 0.0) for feature in feature_names]], columns=feature_names)
         try:
             prediction = float(model.predict(input_data)[0])
-
+            # Visual scale is illustrative only; it does not classify the weather.
+            scale_pct = max(0, min(100, (prediction + 10) / 50 * 100))
             st.markdown(f"""
-            <div class="hero-card">
-                <h2>🤖 AI Prediction Result</h2>
-                <div class="hero-temp">{prediction:.2f} °C</div>
-                <p>Estimated Next-Day Mean Temperature</p>
+            <div style="margin-top:22px;border:1px solid #cfcfcf;border-radius:24px;padding:26px;background:#111;color:#fff;">
+                <div style="font-size:12px;letter-spacing:2px;text-transform:uppercase;color:#c9c9c9;font-weight:700;">Your AI result</div>
+                <div style="display:flex;align-items:center;gap:18px;flex-wrap:wrap;margin-top:8px;">
+                    <div style="font-size:56px;line-height:1.1;">🌡️</div>
+                    <div>
+                        <div style="font-size:48px;font-weight:800;line-height:1.1;color:#fff;">{prediction:.2f}°C</div>
+                        <div style="font-size:15px;color:#ddd;margin-top:5px;">Estimated next-day mean temperature</div>
+                    </div>
+                </div>
+                <div style="margin-top:20px;background:#3b3b3b;border-radius:99px;height:9px;overflow:hidden;">
+                    <div style="height:9px;width:{scale_pct:.1f}%;background:linear-gradient(90deg,#aaa,#fff);border-radius:99px;"></div>
+                </div>
+                <div style="display:flex;justify-content:space-between;font-size:11px;color:#bbb;margin-top:6px;"><span>−10°C</span><span>40°C</span></div>
             </div>
             """, unsafe_allow_html=True)
-
-            st.warning(
-                "This is an ML estimate based on the values you entered. "
-                "It is not an official weather forecast."
-            )
-
+            st.warning("This is an ML estimate based on the values you entered. It is not an official weather forecast.")
         except Exception as e:
             st.error(f"Prediction error: {e}")
-
 
 # =============== HISTORICAL ANALYSIS ===============
 elif page == "Historical Analysis":
