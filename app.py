@@ -219,7 +219,7 @@ def get_weather():
             "precipitation_probability,precipitation,wind_speed_10m"
         ),
         "daily": (
-            "temperature_2m_max,temperature_2m_min,"
+            "weather_code,temperature_2m_max,temperature_2m_min,"
             "precipitation_sum,precipitation_probability_max,"
             "wind_speed_10m_max"
         ),
@@ -338,6 +338,55 @@ elif page == "7-Day Weather Forecast":
         '<div class="section-title">📅 7-Day Weather Forecast</div>',
         unsafe_allow_html=True
     )
+    st.markdown("<p style='color:#64748b;margin-top:-8px;'>Faisalabad, Pakistan · Live forecast</p>", unsafe_allow_html=True)
+
+    # Forecast page-only styling: clean monochrome cards inspired by modern weather apps.
+    st.markdown("""
+    <style>
+    .forecast-day-card {
+        background: #ffffff;
+        border: 1px solid #e5e7eb;
+        border-radius: 17px;
+        padding: 13px 8px;
+        text-align: center;
+        min-height: 155px;
+        box-shadow: 0 3px 12px rgba(15,23,42,.045);
+    }
+    .forecast-day-card .day {font-size:12px;font-weight:700;color:#475569;}
+    .forecast-day-card .icon {font-size:28px;margin:8px 0;}
+    .forecast-day-card .high {font-size:18px;font-weight:800;color:#111827;}
+    .forecast-day-card .low {font-size:14px;font-weight:600;color:#94a3b8;}
+    .forecast-day-card .rain {font-size:11px;color:#64748b;margin-top:7px;}
+    .forecast-selected-panel {
+        background: #111827;
+        border-radius: 22px;
+        padding: 22px 25px;
+        color: white;
+        margin: 12px 0 18px 0;
+    }
+    .forecast-selected-panel * {color:white !important;}
+    </style>
+    """, unsafe_allow_html=True)
+
+    def weather_emoji(code):
+        code = int(code) if pd.notna(code) else 0
+        if code == 0:
+            return "☀️", "Clear"
+        if code in (1, 2):
+            return "🌤️", "Mostly clear"
+        if code == 3:
+            return "☁️", "Cloudy"
+        if code in (45, 48):
+            return "🌫️", "Fog"
+        if code in (51, 53, 55, 56, 57):
+            return "🌦️", "Drizzle"
+        if code in (61, 63, 65, 66, 67, 80, 81, 82):
+            return "🌧️", "Rain"
+        if code in (71, 73, 75, 77, 85, 86):
+            return "❄️", "Snow"
+        if code in ( thunderstorms := (95, 96, 99) ):
+            return "⛈️", "Thunderstorm"
+        return "🌥️", "Mixed conditions"
 
     try:
         weather = get_weather()
@@ -349,11 +398,11 @@ elif page == "7-Day Weather Forecast":
             "temperature": hourly["temperature_2m"],
             "humidity": hourly["relative_humidity_2m"]
         })
-
         hourly_df["date"] = hourly_df["time"].dt.date
 
         daily_df = pd.DataFrame({
             "Date": pd.to_datetime(daily["time"]).date,
+            "Weather Code": daily.get("weather_code", [0] * len(daily["time"])),
             "Maximum Temperature (°C)": daily["temperature_2m_max"],
             "Minimum Temperature (°C)": daily["temperature_2m_min"],
             "Rain Probability (%)": daily["precipitation_probability_max"],
@@ -363,71 +412,76 @@ elif page == "7-Day Weather Forecast":
 
         mean_temp = hourly_df.groupby("date")["temperature"].mean()
         mean_humidity = hourly_df.groupby("date")["humidity"].mean()
-
         daily_df["Mean Temperature (°C)"] = daily_df["Date"].map(mean_temp)
         daily_df["Mean Humidity (%)"] = daily_df["Date"].map(mean_humidity)
+        daily_df["Weather"] = daily_df["Weather Code"].apply(lambda c: weather_emoji(c)[1])
+        daily_df["Icon"] = daily_df["Weather Code"].apply(lambda c: weather_emoji(c)[0])
 
-        daily_df = daily_df[
-            [
-                "Date",
-                "Minimum Temperature (°C)",
-                "Mean Temperature (°C)",
-                "Maximum Temperature (°C)",
-                "Mean Humidity (%)",
-                "Rain Probability (%)",
-                "Rainfall (mm)",
-                "Maximum Wind Speed (km/h)"
-            ]
-        ]
+        st.caption("🌐 Forecast is fetched live from Open-Meteo. Forecast values can change as weather conditions update.")
+        st.markdown("### 🗓️ Your week at a glance")
 
-        st.info("🌐 Forecast data is retrieved live from Open-Meteo.")
-
-        st.subheader("Select Forecast Date")
-        selected_date = st.selectbox(
-            "Choose a date",
-            daily_df["Date"].tolist()
-        )
-
-        selected = daily_df[daily_df["Date"] == selected_date].iloc[0]
-
-        x1, x2, x3 = st.columns(3)
-        x1.metric(
-            "🌡️ Minimum",
-            f'{selected["Minimum Temperature (°C)"]:.1f} °C'
-        )
-        x2.metric(
-            "🌤️ Mean",
-            f'{selected["Mean Temperature (°C)"]:.1f} °C'
-        )
-        x3.metric(
-            "☀️ Maximum",
-            f'{selected["Maximum Temperature (°C)"]:.1f} °C'
-        )
-
-        x4, x5, x6 = st.columns(3)
-        x4.metric("💧 Humidity", f'{selected["Mean Humidity (%)"]:.1f}%')
-        x5.metric("🌧️ Rain Probability", f'{selected["Rain Probability (%)"]}%')
-        x6.metric("💨 Wind", f'{selected["Maximum Wind Speed (km/h)"]} km/h')
+        cards = st.columns(len(daily_df))
+        for col, (_, row) in zip(cards, daily_df.iterrows()):
+            day_label = pd.Timestamp(row["Date"]).strftime("%a")
+            rain_value = row["Rain Probability (%)"]
+            rain_label = f"💧 {int(rain_value)}%" if pd.notna(rain_value) else "💧 —"
+            with col:
+                st.markdown(f"""
+                <div class="forecast-day-card">
+                    <div class="day">{day_label}<br>{pd.Timestamp(row['Date']).strftime('%d %b')}</div>
+                    <div class="icon">{row['Icon']}</div>
+                    <div class="high">{row['Maximum Temperature (°C)']:.0f}°</div>
+                    <div class="low">{row['Minimum Temperature (°C)']:.0f}°</div>
+                    <div class="rain">{rain_label}</div>
+                </div>
+                """, unsafe_allow_html=True)
 
         st.divider()
-        st.subheader("📈 Weekly Temperature Trend")
-
-        chart_df = daily_df.set_index("Date")[
-            [
-                "Minimum Temperature (°C)",
-                "Mean Temperature (°C)",
-                "Maximum Temperature (°C)"
-            ]
-        ]
-
-        st.line_chart(chart_df)
-
-        st.subheader("📋 Complete Weekly Forecast")
-        st.dataframe(
-            daily_df,
-            use_container_width=True,
-            hide_index=True
+        st.markdown("### 🔎 Detailed forecast")
+        selected_date = st.selectbox(
+            "Select a day to see its details",
+            daily_df["Date"].tolist(),
+            format_func=lambda d: pd.Timestamp(d).strftime("%A, %d %B %Y")
         )
+        selected = daily_df[daily_df["Date"] == selected_date].iloc[0]
+        icon, description = weather_emoji(selected["Weather Code"])
+
+        st.markdown(f"""
+        <div class="forecast-selected-panel">
+            <div style="font-size:14px;opacity:.85">{pd.Timestamp(selected_date).strftime('%A, %d %B')}</div>
+            <div style="display:flex;align-items:center;gap:18px;flex-wrap:wrap;">
+                <div style="font-size:48px;line-height:1.2">{icon}</div>
+                <div>
+                    <div style="font-size:34px;font-weight:800;line-height:1.2">{selected['Mean Temperature (°C)']:.1f}°C</div>
+                    <div style="font-size:15px">{description} · High {selected['Maximum Temperature (°C)']:.1f}° / Low {selected['Minimum Temperature (°C)']:.1f}°</div>
+                </div>
+            </div>
+        </div>
+        """, unsafe_allow_html=True)
+
+        m1, m2, m3, m4 = st.columns(4)
+        m1.metric("💧 Mean Humidity", f"{selected['Mean Humidity (%)']:.0f}%" if pd.notna(selected["Mean Humidity (%)"]) else "—")
+        m2.metric("🌧️ Rain Chance", f"{selected['Rain Probability (%)']:.0f}%" if pd.notna(selected["Rain Probability (%)"]) else "—")
+        m3.metric("🌦️ Rainfall", f"{selected['Rainfall (mm)']:.1f} mm" if pd.notna(selected["Rainfall (mm)"]) else "—")
+        m4.metric("💨 Max Wind", f"{selected['Maximum Wind Speed (km/h)']:.1f} km/h" if pd.notna(selected["Maximum Wind Speed (km/h)"]) else "—")
+
+        st.divider()
+        st.markdown("### 📈 7-day temperature trend")
+        chart_df = daily_df.set_index("Date")[[
+            "Minimum Temperature (°C)",
+            "Mean Temperature (°C)",
+            "Maximum Temperature (°C)"
+        ]]
+        st.line_chart(chart_df, use_container_width=True)
+
+        with st.expander("📋 View complete weekly forecast table"):
+            table_df = daily_df[[
+                "Date", "Weather", "Minimum Temperature (°C)",
+                "Mean Temperature (°C)", "Maximum Temperature (°C)",
+                "Mean Humidity (%)", "Rain Probability (%)", "Rainfall (mm)",
+                "Maximum Wind Speed (km/h)"
+            ]].copy()
+            st.dataframe(table_df, use_container_width=True, hide_index=True)
 
     except Exception as e:
         st.error(f"Forecast could not load: {e}")
